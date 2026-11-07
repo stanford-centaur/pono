@@ -156,6 +156,49 @@ TEST_P(TSUnitTests, FTS_IsLeftTotal_ConstrainedStateWithoutUpdate)
   EXPECT_FALSE(fts.is_left_total());
 }
 
+TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsChanges)
+{
+  // is_left_total() keeps its result, which must not outlive the
+  // transition relation it is for, in the system or in its copies. The
+  // equality for x' lets the quantified queries be decided by eliminating x'.
+  RelationalTransitionSystem rts(s);
+  Term x = rts.make_statevar("x", bvsort);
+  rts.constrain_trans(rts.make_term(Equal, rts.next(x), x));
+  EXPECT_TRUE(rts.is_left_total());
+  TransitionSystem copy = rts;
+  SmtSolver other_solver = create_solver(GetParam(), GetParam() == BTOR);
+  TermTranslator tt(other_solver);
+  TransitionSystem translated(rts, tt);
+  // x = 0 has no successor
+  rts.constrain_trans(rts.make_term(Distinct, x, s->make_term(0, bvsort)));
+  EXPECT_FALSE(rts.is_left_total());
+  EXPECT_TRUE(copy.is_left_total());
+  EXPECT_TRUE(translated.is_left_total());
+  copy = rts;
+  EXPECT_FALSE(copy.is_left_total());
+  TransitionSystem translated_after(rts, tt);
+  EXPECT_FALSE(translated_after.is_left_total());
+}
+
+TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsPromotion)
+{
+  // Promoting an input leaves trans as it is, but the query then quantifies
+  // the variable as a state, so a result from before must not be kept.
+  RelationalTransitionSystem rts(s);
+  Term i = rts.make_inputvar("i", bvsort);
+  Term x = rts.make_statevar("x", bvsort);
+  rts.constrain_trans(rts.make_term(Equal, rts.next(x), x));
+  rts.constrain_trans(rts.make_term(Distinct, i, s->make_term(0, bvsort)));
+  EXPECT_TRUE(rts.is_left_total());
+  TransitionSystem copy = rts;
+  const Term trans = rts.trans();
+  rts.promote_inputvar(i);
+  EXPECT_EQ(rts.trans(), trans);
+  // i = 0 has no successor
+  EXPECT_FALSE(rts.is_left_total());
+  EXPECT_TRUE(copy.is_left_total());
+}
+
 TEST_P(TSUnitTests, PromoteInputvar_HierarchicalName)
 {
   // Regression test: promote_inputvar() builds the next-state symbol's name

@@ -16,6 +16,7 @@
 
 #pragma once
 
+#include <optional>
 #include <string>
 #include <unordered_map>
 
@@ -71,7 +72,8 @@ class TransitionSystem
   virtual ~TransitionSystem() = default;
 
   /** Equality comparison between TransitionSystems
-   *  compares each member variable
+   *  compares each member variable, except the result kept by
+   *  is_left_total()
    *  @param other the transition system to compare to
    *  @return true iff all member variables are equivalent
    */
@@ -360,6 +362,10 @@ class TransitionSystem
    * The query may be expensive as it involves quantifiers.
    * Uses the solver type in the current TransitionSystem if it supports
    * quantifiers; otherwise cvc5.
+   *
+   * The result is kept until a method changes the transition relation or
+   * turns an input into a state variable, and copies of the system take it
+   * over.
    */
   bool is_left_total() const;
 
@@ -637,6 +643,12 @@ class TransitionSystem
   // the only way functional_ could be true and deterministic_ be false
   // is if not all state variables have update functions
   bool deterministic_;
+
+  // the result of the last left-totality query, kept while it holds: each
+  // method that changes what the query is built from, the transition
+  // relation and which of its variables are states or inputs, resets it
+  // (init plays no part)
+  mutable std::optional<bool> left_total_;
 
   // extra vector of terms to TransitionSystems that records constraints
   // added to the transition relation
