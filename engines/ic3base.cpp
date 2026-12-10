@@ -468,6 +468,22 @@ ProverResult IC3Base::step_01()
 {
   assert(reached_k_ < 1);
   if (reached_k_ < 0) {
+    logger.log(1, "Checking if there are initial states");
+
+    // The constraints of the system can rule out every initial state. Then no
+    // run satisfies them and the property holds, with the invariant false.
+    // Without this check, generalization reduces the blocked cubes to empty
+    // clauses, which IC3 cannot represent.
+    push_solver_context();
+    solver_->assert_formula(init_label_);
+    Result init_res = check_sat();
+    pop_solver_context();
+    if (init_res.is_unsat()) {
+      invar_ = solver_->make_term(false);
+      return ProverResult::TRUE;
+    }
+    assert(init_res.is_sat());
+
     logger.log(1, "Checking if initial states satisfy property");
 
     push_solver_context();

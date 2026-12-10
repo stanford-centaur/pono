@@ -75,6 +75,35 @@ TEST_P(IC3UnitTests, SimpleSystemUnsafe)
   ASSERT_TRUE(ic3.witness(cex));
 }
 
+TEST_P(IC3UnitTests, ConstraintExcludesInitialStates)
+{
+  FunctionalTransitionSystem fts(s);
+  Term s1 = fts.make_statevar("s1", boolsort);
+  Term s2 = fts.make_statevar("s2", boolsort);
+
+  // INIT !s1 & !s2
+  fts.constrain_init(s->make_term(Not, s1));
+  fts.constrain_init(s->make_term(Not, s2));
+
+  // TRANS next(s1) = true
+  // TRANS next(s2) = true
+  fts.assign_next(s1, s->make_term(true));
+  fts.assign_next(s2, s->make_term(true));
+
+  // the constraint is false in the only initial state, so no run satisfies
+  // it and the property holds
+  fts.add_constraint(s->make_term(Or, s1, s2));
+
+  SafetyProperty p(s, s->make_term(Not, s1));
+
+  IC3 ic3(p, fts, s);
+  ProverResult r = ic3.prove();
+  ASSERT_EQ(r, TRUE);
+
+  Term invar = ic3.invar();
+  ASSERT_TRUE(check_invar(fts, p.prop(), invar));
+}
+
 INSTANTIATE_TEST_SUITE_P(ParameterizedSolverIC3UnitTests,
                          IC3UnitTests,
                          testing::ValuesIn(available_solver_enums()));
