@@ -76,7 +76,7 @@ ProverResult check_prop(PonoOptions pono_options,
   logger.log(3, "INIT:\n{}", ts.init());
   logger.log(3, "TRANS:\n{}", ts.trans());
   if (pono_options.check_trans_total_) {
-    logger.log(1, "TRANS is {}right-total", ts.is_right_total() ? "" : "NOT ");
+    logger.log(1, "TRANS is {}left-total", ts.is_left_total() ? "" : "NOT ");
   }
 
   // modify the transition system and property based on options

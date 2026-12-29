@@ -254,7 +254,7 @@ class PonoOptions
   bool static_coi_;
   bool show_invar_;   ///< display invariant when running from command line
   bool check_invar_;  ///< check invariants (if available) when run through CLI
-  bool check_trans_total_;  ///< check if transition relation is right-total
+  bool check_trans_total_;  ///< check if transition relation is left-total
   // ic3 options
   bool ic3_pregen_;                ///< generalize counterexamples in IC3
   bool ic3_indgen_;                ///< inductive generalization in IC3

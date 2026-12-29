@@ -740,10 +740,10 @@ bool TransitionSystem::contains(const Term & term,
   return true;
 }
 
-bool TransitionSystem::is_right_total() const
+bool TransitionSystem::is_left_total() const
 {
   if (is_functional() && constraints_.empty()) {
-    // functional transition systems without constraints are always right-total
+    // functional transition systems without constraints are always left-total
     return true;
   }
 
@@ -793,7 +793,7 @@ bool TransitionSystem::is_right_total() const
   assert(contains(trans(), { &quant_vars }));
 
   // construct query
-  // if unsat, the transition relation is right-total
+  // if unsat, the transition relation is left-total
   Term query = s->substitute(tt.transfer_term(trans(), BOOL), var_map);
   // only apply quantifiers on non-empty sets of variables
   //(otherwise some solver might fail)
@@ -813,7 +813,7 @@ bool TransitionSystem::is_right_total() const
   s->assert_formula(query);
   Result r = s->check_sat();
   if (!r.is_sat() && !r.is_unsat()) {
-    throw SmtException("Expecting sat/unsat from right-total check, but got "
+    throw SmtException("Expecting sat/unsat from left-total check, but got "
                        + r.to_string());
   }
   return r.is_unsat();

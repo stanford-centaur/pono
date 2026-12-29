@@ -481,10 +481,10 @@ bool KInduction::final_base_case_check(const int & cur_bound)
 bool KInduction::is_trans_total() const
 {
   try {
-    bool ret = (options_.check_trans_total_ && ts_.is_right_total())
+    bool ret = (options_.check_trans_total_ && ts_.is_left_total())
                || (ts_.is_functional() && ts_.constraints().empty());
     kind_log_msg(
-        2, "    ", "transition relation is {}right-total", ret ? "" : "NOT ");
+        2, "    ", "transition relation is {}left-total", ret ? "" : "NOT ");
     return ret;
   }
   catch (SmtException &) {

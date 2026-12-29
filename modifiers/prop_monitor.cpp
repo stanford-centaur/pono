@@ -27,8 +27,8 @@ namespace pono {
 smt::Term add_prop_monitor(TransitionSystem & ts, const smt::Term & prop)
 {
   const bool prop_has_next = !ts.no_next(prop);
-  // only in debug mode as right-total check can be expensive
-  assert(prop_has_next || ts.is_right_total());
+  // only in debug mode as left-total check can be expensive
+  assert(prop_has_next || ts.is_left_total());
 
   // checks for functional TS
   if (ts.is_functional() && prop_has_next) {

@@ -42,14 +42,14 @@ TEST_P(TSUnitTests, FTS_IsFunc)
   fts.assign_next(x, s->make_term(BVAdd, x, s->make_term(1, bvsort)));
   EXPECT_TRUE(fts.is_functional());
   EXPECT_TRUE(fts.is_deterministic());
-  EXPECT_TRUE(fts.is_right_total());
+  EXPECT_TRUE(fts.is_left_total());
   EXPECT_EQ(fts.statevars_with_no_update().size(), 0);
 
   fts.add_constraint(fts.make_term(BVUge, x, s->make_term(2, bvsort)));
   // any kind of constrains makes the system non-deterministic
   // TODO need to improve names here
   EXPECT_FALSE(fts.is_deterministic());
-  EXPECT_FALSE(fts.is_right_total());
+  EXPECT_FALSE(fts.is_left_total());
 
   Term y = fts.make_statevar("y", bvsort);
   fts.assign_next(y, y);
@@ -85,20 +85,20 @@ TEST_P(TSUnitTests, RTS_IsFunc)
   EXPECT_FALSE(rts.is_functional());
   // cannot guarantee determinism if relational
   EXPECT_FALSE(rts.is_deterministic());
-  EXPECT_TRUE(rts.is_right_total());
+  EXPECT_TRUE(rts.is_left_total());
 
   TransitionSystem ts_copy = rts;
   EXPECT_EQ(rts.is_functional(), ts_copy.is_functional());
   EXPECT_EQ(rts.is_deterministic(), ts_copy.is_deterministic());
-  EXPECT_EQ(rts.is_right_total(), ts_copy.is_right_total());
+  EXPECT_EQ(rts.is_left_total(), ts_copy.is_left_total());
   EXPECT_EQ(ts_copy, rts);
   ts_copy.set_init(ts_copy.make_term(Equal, x, ts_copy.make_term(1, bvsort)));
   EXPECT_NE(ts_copy, rts);
 }
 
-TEST_P(TSUnitTests, RTS_IsRightTotal_HierarchicalName)
+TEST_P(TSUnitTests, RTS_IsLeftTotal_HierarchicalName)
 {
-  // Coverage test: is_right_total() builds quantifier param names by
+  // Coverage test: is_left_total() builds quantifier param names by
   // concatenating ".param" onto Term::to_string(), which needs desanitizing
   // for names that require SMT-LIB `|...|` quoting (e.g. hierarchical names
   // like SystemVerilog produces, such as "mod.sig[3]"), matching the same
@@ -109,22 +109,22 @@ TEST_P(TSUnitTests, RTS_IsRightTotal_HierarchicalName)
   RelationalTransitionSystem rts(s);
   Term x = rts.make_statevar("mod.sig[3]", bvsort);
   rts.assign_next(x, s->make_term(BVAdd, x, s->make_term(1, bvsort)));
-  bool right_total;
-  ASSERT_NO_THROW(right_total = rts.is_right_total());
-  EXPECT_TRUE(right_total);
+  bool left_total;
+  ASSERT_NO_THROW(left_total = rts.is_left_total());
+  EXPECT_TRUE(left_total);
 }
 
-TEST_P(TSUnitTests, RTS_IsRightTotal_InputsOnly)
+TEST_P(TSUnitTests, RTS_IsLeftTotal_InputsOnly)
 {
-  // Without state variables, the right-totality query quantifies only the
-  // inputs, and trans is right-total iff some input satisfies it.
+  // Without state variables, the left-totality query quantifies only the
+  // inputs, and trans is left-total iff some input satisfies it.
   RelationalTransitionSystem rts(s);
   Term i = rts.make_inputvar("i", bvsort);
   Term zero = s->make_term(0, bvsort);
   rts.constrain_trans(rts.make_term(Distinct, i, zero));
-  EXPECT_TRUE(rts.is_right_total());
+  EXPECT_TRUE(rts.is_left_total());
   rts.constrain_trans(rts.make_term(Equal, i, zero));
-  EXPECT_FALSE(rts.is_right_total());
+  EXPECT_FALSE(rts.is_left_total());
 }
 
 TEST_P(TSUnitTests, PromoteInputvar_HierarchicalName)

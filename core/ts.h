@@ -344,10 +344,10 @@ class TransitionSystem
    */
   bool is_deterministic() const { return deterministic_; }
 
-  /** Whether the transition relation is right-total,
+  /** Whether the transition relation is left-total,
    * i.e., every state has a next state.
    *
-   * If the system is functional and has no constraints, it is right-total.
+   * If the system is functional and has no constraints, it is left-total.
    *
    * Otherwise, a fresh solver instance is created and checks if the following
    * query is unsatisfiable:
@@ -359,10 +359,7 @@ class TransitionSystem
    * Uses the solver type in the current TransitionSystem if it supports
    * quantifiers; otherwise cvc5.
    */
-  bool is_right_total() const;
-
-  /* Same as @ref is_right_total(), but uses the given solver type */
-  bool is_right_total(const smt::SolverEnum se) const;
+  bool is_left_total() const;
 
   /** @return true if a state or input variable is an array with a finite index
    * sort. */
