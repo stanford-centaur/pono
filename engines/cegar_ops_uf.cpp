@@ -230,7 +230,10 @@ bool CegarOpsUf<Prover_T>::cegar_refine()
           }
 
           ts.constrain_trans(eq);
-          if (ts.no_next(eq)) {
+          // Only an axiom over state variables alone has a next-state version:
+          // next() keeps input variables as they are, so it would force the
+          // inputs of consecutive transitions to agree.
+          if (ts.only_curr(eq)) {
             ts.constrain_trans(ts.next(eq));
           }
         }
@@ -300,7 +303,8 @@ void CegarOpsUf<Prover_T>::refine_subprover_ts_base(
       }
 
       ts.constrain_trans(ta);
-      if (ts.no_next(ta)) {
+      // see cegar_refine: axioms over inputs have no next-state version
+      if (ts.only_curr(ta)) {
         ts.constrain_trans(ts.next(ta));
       }
     }
@@ -353,7 +357,7 @@ void CegarOpsUf<IC3SA>::refine_subprover_ts(const UnorderedTermSet & axioms,
     super::solver_->assert_formula(
         solver_->make_term(Implies, super::trans_label_, ta));
 
-    if (ts.no_next(ta)) {
+    if (ts.only_curr(ta)) {
       // NOTE: don't need to add next version to term abstraction
       // because only keeps current state vars anyway
       Term next_ta = ts.next(ta);
