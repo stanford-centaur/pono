@@ -190,6 +190,10 @@ TEST_P(BVCegOpsUfTest, RelationalInputUnsafe)
   if (opts.engine_ == Engine::IC3SA_ENGINE) {
     GTEST_SKIP() << "IC3SA requires a functional system without inputs";
   }
+  if (opts.smt_solver_ == BTOR && !opts.ceg_bv_arith_as_free_symbol_) {
+    GTEST_SKIP() << "Boolector cannot substitute under UFs before "
+                    "stanford-centaur/smt-switch#1383";
+  }
   // the default minimum would leave the 8-bit additions concrete
   opts.ceg_bv_arith_min_bw_ = 0;
   RelationalTransitionSystem rts = doubled_input_ts(solver, sort);
@@ -294,6 +298,10 @@ TEST_P(BVCegOpsUfInterpTest, Unsafe)
 
 TEST_P(BVCegOpsUfInterpTest, RelationalInputSafe)
 {
+  if (opts.smt_solver_ == BTOR && !opts.ceg_bv_arith_as_free_symbol_) {
+    GTEST_SKIP() << "Boolector cannot substitute under UFs before "
+                    "stanford-centaur/smt-switch#1383";
+  }
   // the default minimum would leave the 8-bit additions concrete
   opts.ceg_bv_arith_min_bw_ = 0;
   RelationalTransitionSystem rts = doubled_input_ts(solver, sort);
@@ -308,6 +316,10 @@ TEST_P(BVCegOpsUfInterpTest, RelationalInputUnsafe)
 {
   if (opts.smt_interpolator_ == CVC5_INTERPOLATOR) {
     GTEST_SKIP() << "cvc5 get-interpolant fails for this test";
+  }
+  if (opts.smt_solver_ == BTOR && !opts.ceg_bv_arith_as_free_symbol_) {
+    GTEST_SKIP() << "Boolector cannot substitute under UFs before "
+                    "stanford-centaur/smt-switch#1383";
   }
   // the default minimum would leave the 8-bit additions concrete
   opts.ceg_bv_arith_min_bw_ = 0;
