@@ -464,4 +464,20 @@ TEST_F(CliUnitTests, SmvInputConstraintSurvivesPromotingInputs)
   EXPECT_TRUE(contains(run_pono(plain).output, "Property 0 is FALSE"));
   EXPECT_TRUE(contains(run_pono(promoting).output, "Property 0 is FALSE"));
 }
+
+// The one-time base case check of k-induction may only assume that every
+// state has a successor if that also holds for the states that differ in a
+// variable without a next-state constraint, or it misses a counterexample
+// that ends in a state without one.
+TEST_F(CliUnitTests, SmvOneTimeBaseCheckFindsViolationInDeadEnd)
+{
+  const string input = input_path("smv/dead_end.smv");
+  EXPECT_TRUE(contains(run_pono({ "-e",
+                                  "ind",
+                                  "--kind-one-time-base-check",
+                                  "--check-trans-total",
+                                  input })
+                           .output,
+                       "Property 0 is FALSE"));
+}
 }  // namespace pono_tests

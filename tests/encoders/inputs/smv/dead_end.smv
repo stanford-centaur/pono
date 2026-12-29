@@ -1,0 +1,13 @@
+-- x has no next-state constraint, and a state where x is false has no
+-- successor. The initial state where both x and y are false violates the
+-- property, though no path continues from it.
+MODULE main
+VAR
+    x : boolean;
+    y : boolean;
+INIT
+    !y
+TRANS
+    x & next(y)
+INVARSPEC
+    x | y

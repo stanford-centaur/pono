@@ -353,7 +353,9 @@ class TransitionSystem
    * query is unsatisfiable:
    * `exists curr. forall next. not (exist input. trans(curr, input, next))`
    *
-   * Note: states w/o update (@ref no_state_updates_) are treated as inputs.
+   * State variables without an update are quantified like all other state
+   * variables, not like inputs: a state fixes their values, so trans may
+   * hold for some of them only.
    *
    * The query may be expensive as it involves quantifiers.
    * Uses the solver type in the current TransitionSystem if it supports

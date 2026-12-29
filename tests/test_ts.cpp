@@ -127,6 +127,35 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_InputsOnly)
   EXPECT_FALSE(rts.is_left_total());
 }
 
+TEST_P(TSUnitTests, RTS_IsLeftTotal_StateWithoutUpdate)
+{
+  // A state fixes the value of each of its variables, also of one without an
+  // update, whereas an input can take any value that allows a transition. The
+  // equality for y' lets the quantified queries be decided by eliminating y'.
+  RelationalTransitionSystem rts(s);
+  Term x = rts.make_inputvar("x", bvsort);
+  Term y = rts.make_statevar("y", bvsort);
+  rts.constrain_trans(rts.make_term(Equal, rts.next(y), y));
+  rts.constrain_trans(rts.make_term(Distinct, x, s->make_term(0, bvsort)));
+  EXPECT_TRUE(rts.is_left_total());
+
+  // now the states with x = 0 have no successor
+  rts.promote_inputvar(x);
+  EXPECT_EQ(rts.statevars_with_no_update(), UnorderedTermSet({ x }));
+  EXPECT_FALSE(rts.is_left_total());
+}
+
+TEST_P(TSUnitTests, FTS_IsLeftTotal_ConstrainedStateWithoutUpdate)
+{
+  // The constraint also holds over the next states, so trans contains the
+  // next-state variable of x, although x has no update.
+  FunctionalTransitionSystem fts(s);
+  Term x = fts.make_statevar("x", bvsort);
+  fts.add_constraint(fts.make_term(Distinct, x, s->make_term(0, bvsort)));
+  EXPECT_EQ(fts.statevars_with_no_update(), UnorderedTermSet({ x }));
+  EXPECT_FALSE(fts.is_left_total());
+}
+
 TEST_P(TSUnitTests, PromoteInputvar_HierarchicalName)
 {
   // Regression test: promote_inputvar() builds the next-state symbol's name
