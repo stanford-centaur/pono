@@ -248,6 +248,14 @@ bool InterpolantMC::step(const int i)
     for (int j = 0; j < interp_count; ++j) {
       transB_ = solver_->make_term(
           And, transB_, unroller_.at_time(ts_.trans(), timestep(i + j)));
+      if (j > 0 && interp_props_ == InterpPropsEnum::INTERP_ALL_PROPS) {
+        // The bounds between i and interp_count + i are skipped, so their bads
+        // are added here. Otherwise, the interpolants need not exclude a state
+        // that reaches bad states only at these times, and the engine might
+        // not terminate.
+        bad_disjuncts_ = solver_->make_term(
+            Or, bad_disjuncts_, unroller_.at_time(bad_, timestep(i + j)));
+      }
     }
     reached_k_ = interp_count + i - 1;
   } else {
