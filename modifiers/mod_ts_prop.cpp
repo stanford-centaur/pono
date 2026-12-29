@@ -189,6 +189,12 @@ void make_trans_total(TransitionSystem & ts,
   for (const auto & iv : ts.inputvars()) {
     new_ts.add_inputvar(iv);
   }
+  // copy the names, which traces use. The last name given to a term becomes
+  // its representative, so name it by the original one again.
+  for (const auto & [name, term] : ts.named_terms()) {
+    new_ts.name_term(name, term);
+    new_ts.name_term(ts.get_name(term), term);
+  }
   // set init
   new_ts.set_init(ts.init());
 

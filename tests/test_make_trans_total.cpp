@@ -1,3 +1,4 @@
+#include <string>
 #include <tuple>
 #include <vector>
 
@@ -101,6 +102,26 @@ TEST_P(MakeTransTotalTests, InputConstraint)
   KInduction kind(SafetyProperty{ ts.solver(), prop }, ts, ts.solver());
   ASSERT_EQ(kind.check_until(20), FALSE);
   ASSERT_EQ(kind.witness_length(), 4);
+}
+
+TEST_P(MakeTransTotalTests, KeepsNames)
+{
+  Term sum = ts.make_term(
+      (std::get<2>(GetParam()) == BV) ? BVAdd : Plus, x, ts.make_term(1, sort));
+  // the last name is the one that represents the term
+  const std::vector<std::string> names = { "a", "b", "c", "d", "e" };
+  for (const auto & name : names) {
+    ts.name_term(name, x);
+    ts.name_term(name + "_sum", sum);
+  }
+  Term prop = ts.make_term(Not, ts.make_term(Equal, x, ts.make_term(8, sort)));
+  make_trans_total(ts, prop, /*allow_total_check=*/false);
+  for (const auto & name : names) {
+    EXPECT_EQ(ts.lookup(name), x);
+    EXPECT_EQ(ts.lookup(name + "_sum"), sum);
+  }
+  EXPECT_EQ(ts.get_name(x), "e");
+  EXPECT_EQ(ts.get_name(sum), "e_sum");
 }
 
 INSTANTIATE_TEST_SUITE_P(
