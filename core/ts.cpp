@@ -740,10 +740,10 @@ bool TransitionSystem::contains(const Term & term,
   return true;
 }
 
-bool TransitionSystem::is_right_total() const
+bool TransitionSystem::is_left_total() const
 {
   if (is_functional() && constraints_.empty()) {
-    // functional transition systems without constraints are always right-total
+    // functional transition systems without constraints are always left-total
     return true;
   }
 
@@ -756,8 +756,8 @@ bool TransitionSystem::is_right_total() const
   UnorderedTermMap var_map;
   UnorderedTermSet quant_vars;
   TermVec curr_params, next_params, input_params;
-  const size_t num_states = statevars_.size() - no_state_updates_.size();
-  const size_t num_inputs = inputvars_.size() + no_state_updates_.size();
+  const size_t num_states = statevars_.size();
+  const size_t num_inputs = inputvars_.size();
   var_map.reserve(num_states * 2 + num_inputs);
   quant_vars.reserve(num_states * 2 + num_inputs);
   curr_params.reserve(num_states + 1);
@@ -768,21 +768,16 @@ bool TransitionSystem::is_right_total() const
                            tt.transfer_sort(v->get_sort()));
     var_map[tt.transfer_term(v)] = p;
     quant_vars.insert(v);
-    if (no_state_updates_.find(v) == no_state_updates_.end()) {
-      curr_params.push_back(p);
-      // process next-state vars as well
-      Term nv = next_map_.at(v);
-      Term np = s->make_param(name_desanitize(nv->to_string()) + ".param",
-                              tt.transfer_sort(nv->get_sort()));
-      var_map[tt.transfer_term(nv)] = np;
-      quant_vars.insert(nv);
-      next_params.push_back(np);
-    } else {
-      input_params.push_back(p);
-    }
+    curr_params.push_back(p);
+    // process next-state vars as well
+    Term nv = next_map_.at(v);
+    Term np = s->make_param(name_desanitize(nv->to_string()) + ".param",
+                            tt.transfer_sort(nv->get_sort()));
+    var_map[tt.transfer_term(nv)] = np;
+    quant_vars.insert(nv);
+    next_params.push_back(np);
   }
   for (const auto & v : inputvars_) {
-    // inputs are treated like current-state vars
     Term p = s->make_param(name_desanitize(v->to_string()) + ".param",
                            tt.transfer_sort(v->get_sort()));
     var_map[tt.transfer_term(v)] = p;
@@ -793,7 +788,7 @@ bool TransitionSystem::is_right_total() const
   assert(contains(trans(), { &quant_vars }));
 
   // construct query
-  // if unsat, the transition relation is right-total
+  // if unsat, the transition relation is left-total
   Term query = s->substitute(tt.transfer_term(trans(), BOOL), var_map);
   // only apply quantifiers on non-empty sets of variables
   //(otherwise some solver might fail)
@@ -801,8 +796,8 @@ bool TransitionSystem::is_right_total() const
     input_params.push_back(query);
     query = s->make_term(Exists, input_params);
   }
-  // negated also if no state variable has an update, when the query is
-  // unsat iff some inputs satisfy trans
+  // negated also if there are no state variables, when the query is unsat iff
+  // some inputs satisfy trans
   query = s->make_term(Not, query);
   if (!curr_params.empty()) {
     next_params.push_back(query);
@@ -813,7 +808,7 @@ bool TransitionSystem::is_right_total() const
   s->assert_formula(query);
   Result r = s->check_sat();
   if (!r.is_sat() && !r.is_unsat()) {
-    throw SmtException("Expecting sat/unsat from right-total check, but got "
+    throw SmtException("Expecting sat/unsat from left-total check, but got "
                        + r.to_string());
   }
   return r.is_unsat();

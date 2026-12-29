@@ -26,7 +26,7 @@ namespace pono {
  *
  *  The function can only be used when
  *  (1) `prop` contains a next-state variable (and `ts` is relational) or
- *  (2) the transition relation `ts.trans()` is right-total.
+ *  (2) the transition relation `ts.trans()` is left-total.
  *  This is to ensure that `ts` allows at least one further transition when
  * `prop` is falsified (recall that the monitor has a one-step delay).
  *

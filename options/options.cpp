@@ -331,7 +331,7 @@ const option::Descriptor usage[] = {
     "check-trans-total",
     Arg::None,
     "  --check-trans-total \tCheck whether the transition relation is "
-    "right-total. This check may involve quantified SMT query." },
+    "left-total. This check may involve quantified SMT query." },
   { RESET,
     0,
     "r",

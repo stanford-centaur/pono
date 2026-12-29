@@ -83,7 +83,7 @@ class KInduction : public SafetyProver
   // counterexamples were missed
   bool final_base_case_check(const int & cur_bound);
 
-  // Checks whether the transition relation is right-total.
+  // Checks whether the transition relation is left-total.
   // Conservatively returns false if it cannot be determined.
   bool is_trans_total() const;
 };  // class KInduction
