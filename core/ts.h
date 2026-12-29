@@ -47,6 +47,11 @@ class TransitionSystem
 
   friend void swap(TransitionSystem & ts1, TransitionSystem & ts2);
 
+  // keeps for the system it returns that it is left-total
+  friend void make_trans_total(TransitionSystem & ts,
+                               smt::Term & prop,
+                               bool allow_total_check);
+
   /** Copy constructor, which operator= below also uses to make its
    *  by-value parameter.
    */
@@ -350,9 +355,25 @@ class TransitionSystem
    * i.e., every state has a next state.
    *
    * If the system is functional and has no constraints, it is left-total.
+   * Otherwise, the result kept for the system is returned, or else that of
+   * query_left_total(), which is then kept.
    *
-   * Otherwise, a fresh solver instance is created and checks if the following
-   * query is unsatisfiable:
+   * The result is kept until a method changes the transition relation or
+   * turns an input into a state variable, and copies of the system take it
+   * over.
+   *
+   * @param allow_query false to return std::nullopt rather than run the
+   *        quantified query if no result is kept, so that only what is known
+   *        without it is answered
+   * @return whether the transition relation is left-total, or std::nullopt
+   *         if that is unknown: no result is kept and allow_query is false, or
+   *         the quantified query fails or is answered with neither sat nor
+   *         unsat
+   */
+  std::optional<bool> is_left_total(bool allow_query = true) const;
+
+  /** Checks whether the transition relation is left-total: a fresh solver
+   * instance checks if the following query is unsatisfiable:
    * `exists curr. forall next. not (exist input. trans(curr, input, next))`
    *
    * State variables without an update are quantified like all other state
@@ -363,11 +384,13 @@ class TransitionSystem
    * Uses the solver type in the current TransitionSystem if it supports
    * quantifiers; otherwise cvc5.
    *
-   * The result is kept until a method changes the transition relation or
-   * turns an input into a state variable, and copies of the system take it
-   * over.
+   * Unlike is_left_total(), it always runs the quantified query, whether or
+   * not a result is kept.
+   *
+   * @return whether the transition relation is left-total
+   * @throws SmtException if the solver fails or answers neither sat nor unsat
    */
-  bool is_left_total() const;
+  bool query_left_total() const;
 
   /** @return true if a state or input variable is an array with a finite index
    * sort. */

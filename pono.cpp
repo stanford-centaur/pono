@@ -75,11 +75,6 @@ ProverResult check_prop(PonoOptions pono_options,
              to_string(pono_options.smt_interpolator_));
   logger.log(3, "INIT:\n{}", ts.init());
   logger.log(3, "TRANS:\n{}", ts.trans());
-  bool trans_is_total = false;  // conservatively assume not total
-  if (pono_options.check_trans_total_) {
-    trans_is_total = ts.is_left_total();
-    logger.log(1, "TRANS is {}left-total", trans_is_total ? "" : "NOT ");
-  }
 
   // modify the transition system and property based on options
   if (!pono_options.clock_name_.empty()) {
@@ -116,9 +111,8 @@ ProverResult check_prop(PonoOptions pono_options,
     ts = pseudo_init_and_prop(ts, prop);
   }
 
-  if (pono_options.ensure_trans_total_ && !trans_is_total) {
-    logger.log(1, "Making TS left-total.");
-    make_trans_total(ts, prop);
+  if (pono_options.ensure_trans_total_) {
+    make_trans_total(ts, prop, pono_options.check_trans_total_);
   }
 
   // A property over input or next-state variables constrains transitions

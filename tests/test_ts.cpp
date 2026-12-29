@@ -1,3 +1,5 @@
+#include <optional>
+
 #include "core/fts.h"
 #include "core/prop.h"
 #include "core/rts.h"
@@ -42,14 +44,14 @@ TEST_P(TSUnitTests, FTS_IsFunc)
   fts.assign_next(x, s->make_term(BVAdd, x, s->make_term(1, bvsort)));
   EXPECT_TRUE(fts.is_functional());
   EXPECT_TRUE(fts.is_deterministic());
-  EXPECT_TRUE(fts.is_left_total());
+  EXPECT_EQ(fts.is_left_total(), true);
   EXPECT_EQ(fts.statevars_with_no_update().size(), 0);
 
   fts.add_constraint(fts.make_term(BVUge, x, s->make_term(2, bvsort)));
   // any kind of constrains makes the system non-deterministic
   // TODO need to improve names here
   EXPECT_FALSE(fts.is_deterministic());
-  EXPECT_FALSE(fts.is_left_total());
+  EXPECT_EQ(fts.is_left_total(), false);
 
   Term y = fts.make_statevar("y", bvsort);
   fts.assign_next(y, y);
@@ -85,7 +87,7 @@ TEST_P(TSUnitTests, RTS_IsFunc)
   EXPECT_FALSE(rts.is_functional());
   // cannot guarantee determinism if relational
   EXPECT_FALSE(rts.is_deterministic());
-  EXPECT_TRUE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), true);
 
   TransitionSystem ts_copy = rts;
   EXPECT_EQ(rts.is_functional(), ts_copy.is_functional());
@@ -109,9 +111,9 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_HierarchicalName)
   RelationalTransitionSystem rts(s);
   Term x = rts.make_statevar("mod.sig[3]", bvsort);
   rts.assign_next(x, s->make_term(BVAdd, x, s->make_term(1, bvsort)));
-  bool left_total;
+  std::optional<bool> left_total;
   ASSERT_NO_THROW(left_total = rts.is_left_total());
-  EXPECT_TRUE(left_total);
+  EXPECT_EQ(left_total, true);
 }
 
 TEST_P(TSUnitTests, RTS_IsLeftTotal_InputsOnly)
@@ -122,9 +124,9 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_InputsOnly)
   Term i = rts.make_inputvar("i", bvsort);
   Term zero = s->make_term(0, bvsort);
   rts.constrain_trans(rts.make_term(Distinct, i, zero));
-  EXPECT_TRUE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), true);
   rts.constrain_trans(rts.make_term(Equal, i, zero));
-  EXPECT_FALSE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), false);
 }
 
 TEST_P(TSUnitTests, RTS_IsLeftTotal_StateWithoutUpdate)
@@ -137,12 +139,12 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_StateWithoutUpdate)
   Term y = rts.make_statevar("y", bvsort);
   rts.constrain_trans(rts.make_term(Equal, rts.next(y), y));
   rts.constrain_trans(rts.make_term(Distinct, x, s->make_term(0, bvsort)));
-  EXPECT_TRUE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), true);
 
   // now the states with x = 0 have no successor
   rts.promote_inputvar(x);
   EXPECT_EQ(rts.statevars_with_no_update(), UnorderedTermSet({ x }));
-  EXPECT_FALSE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), false);
 }
 
 TEST_P(TSUnitTests, FTS_IsLeftTotal_ConstrainedStateWithoutUpdate)
@@ -153,7 +155,7 @@ TEST_P(TSUnitTests, FTS_IsLeftTotal_ConstrainedStateWithoutUpdate)
   Term x = fts.make_statevar("x", bvsort);
   fts.add_constraint(fts.make_term(Distinct, x, s->make_term(0, bvsort)));
   EXPECT_EQ(fts.statevars_with_no_update(), UnorderedTermSet({ x }));
-  EXPECT_FALSE(fts.is_left_total());
+  EXPECT_EQ(fts.is_left_total(), false);
 }
 
 TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsChanges)
@@ -164,20 +166,20 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsChanges)
   RelationalTransitionSystem rts(s);
   Term x = rts.make_statevar("x", bvsort);
   rts.constrain_trans(rts.make_term(Equal, rts.next(x), x));
-  EXPECT_TRUE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), true);
   TransitionSystem copy = rts;
   SmtSolver other_solver = create_solver(GetParam(), GetParam() == BTOR);
   TermTranslator tt(other_solver);
   TransitionSystem translated(rts, tt);
   // x = 0 has no successor
   rts.constrain_trans(rts.make_term(Distinct, x, s->make_term(0, bvsort)));
-  EXPECT_FALSE(rts.is_left_total());
-  EXPECT_TRUE(copy.is_left_total());
-  EXPECT_TRUE(translated.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), false);
+  EXPECT_EQ(copy.is_left_total(), true);
+  EXPECT_EQ(translated.is_left_total(), true);
   copy = rts;
-  EXPECT_FALSE(copy.is_left_total());
+  EXPECT_EQ(copy.is_left_total(), false);
   TransitionSystem translated_after(rts, tt);
-  EXPECT_FALSE(translated_after.is_left_total());
+  EXPECT_EQ(translated_after.is_left_total(), false);
 }
 
 TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsPromotion)
@@ -189,14 +191,14 @@ TEST_P(TSUnitTests, RTS_IsLeftTotal_FollowsPromotion)
   Term x = rts.make_statevar("x", bvsort);
   rts.constrain_trans(rts.make_term(Equal, rts.next(x), x));
   rts.constrain_trans(rts.make_term(Distinct, i, s->make_term(0, bvsort)));
-  EXPECT_TRUE(rts.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), true);
   TransitionSystem copy = rts;
   const Term trans = rts.trans();
   rts.promote_inputvar(i);
   EXPECT_EQ(rts.trans(), trans);
   // i = 0 has no successor
-  EXPECT_FALSE(rts.is_left_total());
-  EXPECT_TRUE(copy.is_left_total());
+  EXPECT_EQ(rts.is_left_total(), false);
+  EXPECT_EQ(copy.is_left_total(), true);
 }
 
 TEST_P(TSUnitTests, PromoteInputvar_HierarchicalName)

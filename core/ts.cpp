@@ -23,6 +23,7 @@
 #include "smt-switch/utils.h"
 #include "smt/available_solvers.h"
 #include "utils/exceptions.h"
+#include "utils/logger.h"
 #include "utils/str_util.h"
 
 using namespace smt;
@@ -753,16 +754,26 @@ bool TransitionSystem::contains(const Term & term,
   return true;
 }
 
-bool TransitionSystem::is_left_total() const
+std::optional<bool> TransitionSystem::is_left_total(bool allow_query) const
 {
   if (is_functional() && constraints_.empty()) {
     // functional transition systems without constraints are always left-total
     return true;
   }
-  if (left_total_) {
-    return *left_total_;
+  if (!left_total_ && allow_query) {
+    try {
+      left_total_ = query_left_total();
+    }
+    catch (const SmtException & e) {
+      // e.g., the quantifier solver does not support a sort of the system
+      logger.log(1, "Left-totality check failed: {}", e.what());
+    }
   }
+  return left_total_;
+}
 
+bool TransitionSystem::query_left_total() const
+{
   // unable to get printing/logging and other settings from TS
   // use default for now
   SmtSolver s = create_quantifier_solver(solver_->get_solver_enum());
@@ -827,8 +838,7 @@ bool TransitionSystem::is_left_total() const
     throw SmtException("Expecting sat/unsat from left-total check, but got "
                        + r.to_string());
   }
-  left_total_ = r.is_unsat();
-  return *left_total_;
+  return r.is_unsat();
 }
 
 bool TransitionSystem::only_curr(const Term & term) const

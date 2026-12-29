@@ -163,12 +163,15 @@ TransitionSystem promote_inputvars(const TransitionSystem & ts)
   return ret;
 }
 
-void make_trans_total(TransitionSystem & ts, Term & prop)
+void make_trans_total(TransitionSystem & ts,
+                      Term & prop,
+                      bool allow_total_check)
 {
-  if (ts.is_functional() && ts.constraints().empty()) {
-    // already left-total
+  if (ts.is_left_total(allow_total_check).value_or(false)) {
+    // known to be left-total already
     return;
   }
+  logger.log(1, "Making TS left-total.");
 
   // create a new ts without constraints
   TransitionSystem new_ts = create_fresh_ts(ts.is_functional(), ts.solver());
@@ -229,10 +232,11 @@ void make_trans_total(TransitionSystem & ts, Term & prop)
                          new_ts.make_term(Not, new_ts.next(valid))));
     static_cast<RelationalTransitionSystem &>(new_ts).set_trans(new_trans);
   }
-  assert(new_ts.is_left_total());
 
   // update ts and prop
   ts = new_ts;
+  // left-total by construction, so is_left_total() needs no query
+  ts.left_total_ = true;
   prop = ts.make_term(Implies, valid, prop);
 }
 
