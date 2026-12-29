@@ -87,6 +87,22 @@ TEST_P(MakeTransTotalTests, CounterFalse)
   ASSERT_EQ(kind.witness_length(), 4);
 }
 
+TEST_P(MakeTransTotalTests, InputConstraint)
+{
+  // A constraint over an input holds on the transitions that the input labels.
+  // It says nothing about the last state of a trace, so the counterexample
+  // that ends in x = 8 stays, and the property stays one over states.
+  Term i = ts.make_inputvar("i", sort);
+  ts.add_constraint(ts.make_term(Equal, i, x));
+  Term prop = ts.make_term(Not, ts.make_term(Equal, x, ts.make_term(8, sort)));
+  make_trans_total(ts, prop, /*allow_total_check=*/false);
+  EXPECT_TRUE(ts.only_curr(prop));
+  ASSERT_TRUE(ts.query_left_total());
+  KInduction kind(SafetyProperty{ ts.solver(), prop }, ts, ts.solver());
+  ASSERT_EQ(kind.check_until(20), FALSE);
+  ASSERT_EQ(kind.witness_length(), 4);
+}
+
 INSTANTIATE_TEST_SUITE_P(
     ParameterizedMakeTransTotalTests,
     MakeTransTotalTests,

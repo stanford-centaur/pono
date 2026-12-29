@@ -20,6 +20,7 @@
 
 #include "core/rts.h"
 #include "smt-switch/utils.h"
+#include "utils/exceptions.h"
 #include "utils/logger.h"
 #include "utils/term_analysis.h"
 #include "utils/ts_manipulation.h"
@@ -167,6 +168,11 @@ void make_trans_total(TransitionSystem & ts,
                       Term & prop,
                       bool allow_total_check)
 {
+  if (!ts.only_curr(prop)) {
+    throw PonoException(
+        "Cannot make a transition system left-total for a property over input "
+        "or next-state variables.");
+  }
   if (ts.is_left_total(allow_total_check).value_or(false)) {
     // known to be left-total already
     return;
@@ -187,18 +193,8 @@ void make_trans_total(TransitionSystem & ts,
   new_ts.set_init(ts.init());
 
   // instrument ts with a new state var valid
-  Term valid;
-  std::size_t id = 0;
-  while (true) {
-    try {
-      valid = new_ts.make_statevar("__pono_valid_trans_" + std::to_string(id),
-                                   ts.make_sort(smt::BOOL));
-      break;
-    }
-    catch (SmtException & e) {
-      ++id;
-    }
-  }
+  Term valid =
+      new_ts.make_generated_statevar("valid_trans", ts.make_sort(smt::BOOL));
   new_ts.constrain_init(valid);  // valid@0 = true
 
   if (ts.is_functional()) {
@@ -206,20 +202,19 @@ void make_trans_total(TransitionSystem & ts,
       new_ts.assign_next(elem.first, elem.second);
     }
 
-    vector<Term> constraints;
-    constraints.reserve(ts.constraints().size());
-    for (const auto & elem : ts.constraints()) {
-      constraints.push_back(elem.first);
+    // `valid` is later used for modifying `prop`: the constraints that hold in
+    // every state have to be included, as nothing else enforces them in the
+    // last state of a trace. The other ones hold on transitions only.
+    Term valid_next = valid;
+    Term valid_curr = valid;
+    for (const auto & [constraint, in_every_state] : ts.constraints()) {
+      valid_next = new_ts.make_term(And, valid_next, constraint);
+      if (in_every_state) {
+        valid_curr = new_ts.make_term(And, valid_curr, constraint);
+      }
     }
-    Term valid_next = new_ts.make_term(
-        And,
-        valid,
-        constraints.size() == 1 ? constraints.at(0)
-                                : new_ts.make_term(And, constraints));
     new_ts.assign_next(valid, valid_next);
-    // `valid` is later used for modifying `prop`
-    // the constraints at current time step have to be included
-    valid = valid_next;
+    valid = valid_curr;
   } else {
     Term new_trans = new_ts.make_term(
         Or,

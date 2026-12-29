@@ -111,10 +111,6 @@ ProverResult check_prop(PonoOptions pono_options,
     ts = pseudo_init_and_prop(ts, prop);
   }
 
-  if (pono_options.ensure_trans_total_) {
-    make_trans_total(ts, prop, pono_options.check_trans_total_);
-  }
-
   // A property over input or next-state variables constrains transitions
   // rather than states, which is what a monitor encodes: the monitor holds
   // in a state iff the property held on the transition that reached it.
@@ -132,6 +128,14 @@ ProverResult check_prop(PonoOptions pono_options,
 
   if (pono_options.promote_inputvars_) {
     ts = promote_inputvars(ts);
+  }
+
+  if (pono_options.ensure_trans_total_) {
+    // NOTE: crucial that the add_prop_monitor pass is before this pass. It
+    // adds transitions that the system does not have, on which a property
+    // over input or next-state variables must not be checked; the monitor
+    // is only read as long as all transitions so far are ones of the system.
+    make_trans_total(ts, prop, pono_options.check_trans_total_);
   }
 
   if (pono_options.assume_prop_) {

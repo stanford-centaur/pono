@@ -480,4 +480,31 @@ TEST_F(CliUnitTests, SmvOneTimeBaseCheckFindsViolationInDeadEnd)
                            .output,
                        "Property 0 is FALSE"));
 }
+
+// --ensure-trans-total adds transitions that the system does not have. A
+// property over next-state variables must not be checked on them.
+TEST_F(CliUnitTests, SmvEnsureTransTotalKeepsNextStateProperty)
+{
+  const string input = input_path("smv/partial_next_prop.smv");
+  EXPECT_TRUE(
+      contains(run_pono({ "-e", "ind", input }).output, "Property 0 is TRUE"));
+  EXPECT_TRUE(
+      contains(run_pono({ "-e", "ind", "--ensure-trans-total", input }).output,
+               "Property 0 is TRUE"));
+}
+
+// The one-time base case check relies on the system that --ensure-trans-total
+// makes left-total, which must keep the violation in a state that had no
+// successor before.
+TEST_F(CliUnitTests, SmvEnsureTransTotalKeepsViolationInDeadEnd)
+{
+  const string input = input_path("smv/dead_end.smv");
+  EXPECT_TRUE(contains(run_pono({ "-e",
+                                  "ind",
+                                  "--kind-one-time-base-check",
+                                  "--ensure-trans-total",
+                                  input })
+                           .output,
+                       "Property 0 is FALSE"));
+}
 }  // namespace pono_tests

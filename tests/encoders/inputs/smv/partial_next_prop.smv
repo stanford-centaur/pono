@@ -1,0 +1,11 @@
+-- s stays false forever, so the property over its next value holds. The
+-- transition relation is partial: a state where s is true has no successor.
+MODULE main
+VAR
+    s : boolean;
+INIT
+    !s
+TRANS
+    !s & !next(s)
+INVARSPEC
+    !next(s)
