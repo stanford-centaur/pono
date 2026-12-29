@@ -25,6 +25,21 @@
 
 namespace pono {
 
+class TransitionSystem;
+
+/** A key that only make_trans_total() can create, so that nothing else can
+ *  call TransitionSystem::mark_left_total().
+ */
+class LeftTotalKey
+{
+  friend void make_trans_total(TransitionSystem & ts,
+                               smt::Term & prop,
+                               bool allow_total_check);
+
+  // not "= default", with which {} would create a key anywhere in C++17
+  LeftTotalKey() {}
+};
+
 class TransitionSystem
 {
  public:
@@ -46,11 +61,6 @@ class TransitionSystem
   }
 
   friend void swap(TransitionSystem & ts1, TransitionSystem & ts2);
-
-  // keeps for the system it returns that it is left-total
-  friend void make_trans_total(TransitionSystem & ts,
-                               smt::Term & prop,
-                               bool allow_total_check);
 
   /** Copy constructor, which operator= below also uses to make its
    *  by-value parameter.
@@ -391,6 +401,14 @@ class TransitionSystem
    * @throws SmtException if the solver fails or answers neither sat nor unsat
    */
   bool query_left_total() const;
+
+  /** Records that the transition relation is left-total, so that
+   * is_left_total() answers without a query. For a transformation that makes
+   * it so by construction, as the claim is not checked: if it is wrong,
+   * engines can miss counterexamples. Like the result of a query, it is kept
+   * until a method changes the system.
+   */
+  void mark_left_total(LeftTotalKey) { left_total_ = true; }
 
   /** @return true if a state or input variable is an array with a finite index
    * sort. */

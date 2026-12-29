@@ -231,7 +231,7 @@ void make_trans_total(TransitionSystem & ts,
   // update ts and prop
   ts = new_ts;
   // left-total by construction, so is_left_total() needs no query
-  ts.left_total_ = true;
+  ts.mark_left_total(LeftTotalKey());
   prop = ts.make_term(Implies, valid, prop);
 }
 
