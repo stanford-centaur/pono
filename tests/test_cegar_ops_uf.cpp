@@ -1,6 +1,7 @@
 #include <tuple>
 
 #include "core/fts.h"
+#include "core/rts.h"
 #include "engines/prover.h"
 #include "gtest/gtest.h"
 #include "options/options.h"
@@ -62,6 +63,41 @@ Term unsafe_prop(SmtSolver solver, const Term & x)
   auto sort = x->get_sort();
   auto lt_op = sort->get_sort_kind() == BV ? BVUlt : Lt;
   return solver->make_term(lt_op, x, solver->make_term(10, sort));
+}
+
+// A relational system reading an input i: a' = i + i and b' = a.
+// a is always even, so a = 3 is unreachable, while a = 2 /\ b = 4 is reached
+// after two transitions, but only if i differs between them (2, then 1).
+RelationalTransitionSystem doubled_input_ts(SmtSolver s, const Sort & sort)
+{
+  RelationalTransitionSystem rts(s);
+  Term a = rts.make_statevar("a", sort);
+  Term b = rts.make_statevar("b", sort);
+  Term i = rts.make_inputvar("i", sort);
+
+  Term zero = rts.make_term(0, sort);
+  rts.constrain_init(rts.make_term(Equal, a, zero));
+  rts.constrain_init(rts.make_term(Equal, b, zero));
+  rts.assign_next(a, rts.make_term(BVAdd, i, i));
+  rts.assign_next(b, a);
+  return rts;
+}
+
+// Excluding a = 3 forces a refinement: with i + i abstracted, it is reachable
+// in one transition, before any concrete counterexample.
+Term doubled_input_prop(RelationalTransitionSystem & rts, bool safe)
+{
+  Term a = rts.lookup("a");
+  Term b = rts.lookup("b");
+  Sort sort = a->get_sort();
+  Term prop = rts.make_term(Distinct, a, rts.make_term(3, sort));
+  if (!safe) {
+    Term bad = rts.make_term(And,
+                             rts.make_term(Equal, a, rts.make_term(2, sort)),
+                             rts.make_term(Equal, b, rts.make_term(4, sort)));
+    prop = rts.make_term(And, prop, rts.make_term(Not, bad));
+  }
+  return prop;
 }
 
 class CegOpsUfTestBase
@@ -145,6 +181,25 @@ TEST_P(BVCegOpsUfTest, Unsafe)
   ASSERT_EQ(r, ProverResult::FALSE);
   vector<UnorderedTermMap> cex;
   ASSERT_TRUE(ceg_prover->witness(cex));
+}
+
+// A refinement axiom reading an input must not relate the inputs of
+// consecutive transitions.
+TEST_P(BVCegOpsUfTest, RelationalInputUnsafe)
+{
+  if (opts.engine_ == Engine::IC3SA_ENGINE) {
+    GTEST_SKIP() << "IC3SA requires a functional system without inputs";
+  }
+  // the default minimum would leave the 8-bit additions concrete
+  opts.ceg_bv_arith_min_bw_ = 0;
+  RelationalTransitionSystem rts = doubled_input_ts(solver, sort);
+  Term prop_term = doubled_input_prop(rts, false);
+  shared_ptr<SafetyProver> ceg_prover = make_cegar_bv_arith_prover(
+      opts.engine_, { solver, prop_term }, rts, solver, opts, { BVAdd });
+  ASSERT_EQ(ceg_prover->check_until(5), ProverResult::FALSE);
+  vector<UnorderedTermMap> cex;
+  ASSERT_TRUE(ceg_prover->witness(cex));
+  ASSERT_EQ(cex.size(), 3);
 }
 
 INSTANTIATE_TEST_SUITE_P(
@@ -235,6 +290,35 @@ TEST_P(BVCegOpsUfInterpTest, Unsafe)
   ASSERT_EQ(r, ProverResult::FALSE);
   vector<UnorderedTermMap> cex;
   ASSERT_TRUE(ceg_prover->witness(cex));
+}
+
+TEST_P(BVCegOpsUfInterpTest, RelationalInputSafe)
+{
+  // the default minimum would leave the 8-bit additions concrete
+  opts.ceg_bv_arith_min_bw_ = 0;
+  RelationalTransitionSystem rts = doubled_input_ts(solver, sort);
+  Term prop_term = doubled_input_prop(rts, true);
+  shared_ptr<SafetyProver> ceg_prover = make_cegar_bv_arith_prover(
+      opts.engine_, { solver, prop_term }, rts, solver, opts, { BVAdd });
+  ASSERT_EQ(ceg_prover->check_until(5), ProverResult::TRUE);
+  ASSERT_TRUE(check_invar(rts, prop_term, ceg_prover->invar()));
+}
+
+TEST_P(BVCegOpsUfInterpTest, RelationalInputUnsafe)
+{
+  if (opts.smt_interpolator_ == CVC5_INTERPOLATOR) {
+    GTEST_SKIP() << "cvc5 get-interpolant fails for this test";
+  }
+  // the default minimum would leave the 8-bit additions concrete
+  opts.ceg_bv_arith_min_bw_ = 0;
+  RelationalTransitionSystem rts = doubled_input_ts(solver, sort);
+  Term prop_term = doubled_input_prop(rts, false);
+  shared_ptr<SafetyProver> ceg_prover = make_cegar_bv_arith_prover(
+      opts.engine_, { solver, prop_term }, rts, solver, opts, { BVAdd });
+  ASSERT_EQ(ceg_prover->check_until(5), ProverResult::FALSE);
+  vector<UnorderedTermMap> cex;
+  ASSERT_TRUE(ceg_prover->witness(cex));
+  ASSERT_EQ(cex.size(), 3);
 }
 
 INSTANTIATE_TEST_SUITE_P(
