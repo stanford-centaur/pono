@@ -61,4 +61,32 @@ TransitionSystem promote_inputvars(
  */
 TransitionSystem promote_inputvars(const TransitionSystem & ts);
 
+/**
+ * @brief Instrument the transition system to make it left-total.
+ *
+ * An auxiliary state variable `valid` is added to the system such that
+ * - `valid` is true iff the original transition relation holds
+ *   in all previous time steps
+ * - the new property becomes `valid => prop`, for a functional system with
+ *   the constraints that hold in every state as further premises
+ *
+ * The added transitions are not ones of the original system, so a property
+ * over input or next-state variables has to be replaced by a monitor first
+ * (see add_prop_monitor()).
+ *
+ * A new transition system and a new property term will be
+ * created and replace `ts` and `prop`, respectively, unless the system is
+ * known to be left-total (see TransitionSystem::is_left_total())
+ *
+ * @param ts the transition system to modify
+ * @param prop the safety property, over current-state variables only
+ * @param allow_total_check true to run the quantified query of
+ *        TransitionSystem::query_left_total() if no result is kept, so that a
+ *        left-total system is left as it is
+ * @throws PonoException if prop contains input or next-state variables
+ */
+void make_trans_total(TransitionSystem & ts,
+                      smt::Term & prop,
+                      bool allow_total_check);
+
 }  // namespace pono

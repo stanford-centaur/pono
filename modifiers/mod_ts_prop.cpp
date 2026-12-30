@@ -20,6 +20,7 @@
 
 #include "core/rts.h"
 #include "smt-switch/utils.h"
+#include "utils/exceptions.h"
 #include "utils/logger.h"
 #include "utils/term_analysis.h"
 #include "utils/ts_manipulation.h"
@@ -161,6 +162,83 @@ TransitionSystem promote_inputvars(const TransitionSystem & ts)
   TransitionSystem ret = promote_inputvars(ts, ts.inputvars());
   assert(ret.inputvars().empty());
   return ret;
+}
+
+void make_trans_total(TransitionSystem & ts,
+                      Term & prop,
+                      bool allow_total_check)
+{
+  if (!ts.only_curr(prop)) {
+    throw PonoException(
+        "Cannot make a transition system left-total for a property over input "
+        "or next-state variables.");
+  }
+  if (ts.is_left_total(allow_total_check).value_or(false)) {
+    // known to be left-total already
+    return;
+  }
+  logger.log(1, "Making TS left-total.");
+
+  // create a new ts without constraints
+  TransitionSystem new_ts = create_fresh_ts(ts.is_functional(), ts.solver());
+
+  // copy all state and input variables
+  for (const auto & sv : ts.statevars()) {
+    new_ts.add_statevar(sv, ts.next(sv));
+  }
+  for (const auto & iv : ts.inputvars()) {
+    new_ts.add_inputvar(iv);
+  }
+  // copy the names, which traces use. The last name given to a term becomes
+  // its representative, so name it by the original one again.
+  for (const auto & [name, term] : ts.named_terms()) {
+    new_ts.name_term(name, term);
+    new_ts.name_term(ts.get_name(term), term);
+  }
+  // set init
+  new_ts.set_init(ts.init());
+
+  // instrument ts with a new state var valid
+  Term valid =
+      new_ts.make_generated_statevar("valid_trans", ts.make_sort(smt::BOOL));
+  new_ts.constrain_init(valid);  // valid@0 = true
+
+  if (ts.is_functional()) {
+    for (const auto & elem : ts.state_updates()) {
+      new_ts.assign_next(elem.first, elem.second);
+    }
+
+    // `valid` is later used for modifying `prop`: the constraints that hold in
+    // every state have to be included, as nothing else enforces them in the
+    // last state of a trace. The other ones hold on transitions only.
+    Term valid_next = valid;
+    Term valid_curr = valid;
+    for (const auto & [constraint, in_every_state] : ts.constraints()) {
+      valid_next = new_ts.make_term(And, valid_next, constraint);
+      if (in_every_state) {
+        valid_curr = new_ts.make_term(And, valid_curr, constraint);
+      }
+    }
+    new_ts.assign_next(valid, valid_next);
+    valid = valid_curr;
+  } else {
+    Term new_trans = new_ts.make_term(
+        Or,
+        new_ts.make_term(
+            And,
+            valid,
+            new_ts.make_term(Equal, new_ts.next(valid), ts.trans())),
+        new_ts.make_term(And,
+                         new_ts.make_term(Not, valid),
+                         new_ts.make_term(Not, new_ts.next(valid))));
+    static_cast<RelationalTransitionSystem &>(new_ts).set_trans(new_trans);
+  }
+
+  // update ts and prop
+  ts = new_ts;
+  // left-total by construction, so is_left_total() needs no query
+  ts.mark_left_total(LeftTotalKey());
+  prop = ts.make_term(Implies, valid, prop);
 }
 
 }  // namespace pono
