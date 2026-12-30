@@ -98,7 +98,7 @@ TEST_P(MakeTransTotalTests, InputConstraint)
   Term prop = ts.make_term(Not, ts.make_term(Equal, x, ts.make_term(8, sort)));
   make_trans_total(ts, prop, /*allow_total_check=*/false);
   EXPECT_TRUE(ts.only_curr(prop));
-  ASSERT_TRUE(ts.query_left_total());
+  ASSERT_TRUE(ts.constraints().empty());
   KInduction kind(SafetyProperty{ ts.solver(), prop }, ts, ts.solver());
   ASSERT_EQ(kind.check_until(20), FALSE);
   ASSERT_EQ(kind.witness_length(), 4);
